@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>SeaPP_map</title>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0B0D10; }
+      #unity-canvas { width: 100%; height: 100%; display: block; background: #0B0D10; touch-action: none; }
+      #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                 color: #cbd5e1; font: 14px/1.6 system-ui, sans-serif; gap: 12px; }
+      #bar { width: 60%; max-width: 320px; height: 6px; background: #334155; border-radius: 3px; overflow: hidden; }
+      #fill { width: 0; height: 100%; background: #38bdf8; }
+      #error { color: #fca5a5; padding: 0 24px; text-align: center; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">
+      <div>3Dマップを読み込んでいます…</div>
+      <div id="bar"><div id="fill"></div></div>
+      <div id="error"></div>
+    </div>
+    <script>
+      // ---- React とのやりとり（MapBridge.cs と docs/webgl/bridge.md を参照） ----
+      // React → Unity: iframe なら window.postMessage、React Native の WebView なら postMessage で送る。
+      // Unity の準備ができる前に来たメッセージは貯めておき、準備ができたら順に渡す。
+      var unity = null;
+      var pending = [];
+
+      function deliver(data) {
+        if (data == null) return;
+        var json = typeof data === 'string' ? data : JSON.stringify(data);
+        var msg;
+        try { msg = JSON.parse(json); } catch (e) { return; }      // JSON でなければ関係ないメッセージ
+        if (!msg || typeof msg.type !== 'string') return;
+        if (unity) unity.SendMessage('SeaPPBridge', 'OnMessage', json);
+        else pending.push(json);
+      }
+
+      // 同じページの JavaScript からも呼べるようにしておく: window.seappMap.send({ type: 'FOCUS', lat: 35.13, lng: 136.98 })
+      window.seappMap = { send: deliver };
+      window.addEventListener('message', function (e) { deliver(e.data); });
+      document.addEventListener('message', function (e) { deliver(e.data); }); // React Native の WebView（Android）
+
+      // ---- Unity の読み込み ----
+      var buildUrl = "Build";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/WebGL.data.unityweb",
+        frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+        codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "SeaPP",
+        productName: "SeaPP_map",
+        productVersion: "0.1.0",
+        // スマホでは画面の解像度を少し落として軽くする
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      };
+
+      var script = document.createElement("script");
+      script.src = buildUrl + "/WebGL.loader.js";
+      script.onload = function () {
+      // ---- tools/publish_map.mjs が足した: データを分けて置いたので、つなぎ直してから Unity に渡す ----
+      var SEAPP_PARTS = ["WebGL.data.unityweb.part0","WebGL.data.unityweb.part1","WebGL.data.unityweb.part2","WebGL.data.unityweb.part3"], SEAPP_TOTAL = 323934217;
+      function seappJoinParts(onProgress) {
+        var done = 0;
+        return Promise.all(SEAPP_PARTS.map(function (name) {
+          return fetch(buildUrl + "/" + name).then(function (res) {
+            if (!res.ok) throw new Error(name + " が読めません（" + res.status + "）");
+            var reader = res.body.getReader(), chunks = [];
+            return (function pump() {
+              return reader.read().then(function (r) {
+                if (r.done) return new Blob(chunks);
+                chunks.push(r.value);
+                done += r.value.length;
+                onProgress(done / SEAPP_TOTAL);
+                return pump();
+              });
+            })();
+          });
+        })).then(function (blobs) { return URL.createObjectURL(new Blob(blobs)); });
+      }
+      var seappCreate = window.createUnityInstance;
+      window.createUnityInstance = function (canvas, cfg, onProgress) {
+        // 読み込みの棒: 前半は分けたデータの読み込み、後半は Unity の起動
+        return seappJoinParts(function (p) { onProgress(p * 0.8); }).then(function (url) {
+          cfg.dataUrl = url;
+          return seappCreate(canvas, cfg, function (p) { onProgress(0.8 + p * 0.2); });
+        });
+      };
+        createUnityInstance(document.querySelector("#unity-canvas"), config, function (progress) {
+          document.querySelector("#fill").style.width = Math.round(progress * 100) + "%";
+        }).then(function (instance) {
+          unity = instance;
+          document.querySelector("#loading").style.display = "none";
+          pending.splice(0).forEach(function (json) { unity.SendMessage('SeaPPBridge', 'OnMessage', json); });
+        }).catch(function (message) {
+          document.querySelector("#error").textContent = "読み込みに失敗しました\n" + message;
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
