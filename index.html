@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SeaPP 状況共有マップ</title>
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem('seapp-theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.dataset.theme = saved;
+          }
+        } catch {}
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-D9KYCLgK.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BYy3tGye.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

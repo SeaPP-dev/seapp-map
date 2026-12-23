@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>現在地の共有 | SeaPP</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4fa;color:#242036;font:16px/1.65 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:32px 20px}header{color:#6737bd;font-weight:750;letter-spacing:.09em}
+h1{margin:.35em 0;font-size:1.65rem}section{padding:18px;background:white;border-radius:18px;margin:18px 0}
+input,button{display:block;width:100%;font:inherit;border:1px solid #cec8df;border-radius:10px;padding:11px;margin:5px 0 14px}
+button{background:#6337bc;color:white;font-weight:bold;border:none}button:disabled{background:#e9e6ef;color:#777184}
+#stop:enabled{background:#9f2641}small,dt{color:#625a76}dd{margin:2px 0 12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+</style>
+<main>
+<header>SeaPP　/　GPS</header>
+<h1>現在地の共有</h1>
+<p>本人用の地図に現在地を送ります。画面を開いたままにしてください。送信は最短5秒間隔です。</p>
+<section>
+<label>メールアドレス<input id="email" type="email" autocomplete="username"></label>
+<label>パスワード<input id="password" type="password" autocomplete="current-password"></label>
+<button id="start">共有を開始</button>
+<button id="stop" disabled>共有を停止</button>
+<small>停止すると端末の測位を終了し、保存先の座標を消去します。送信できない場合、最後の座標は保存先に残ります。</small>
+</section>
+<section>
+<dl>
+<dt>測位</dt><dd id="gps">停止中</dd>
+<dt>送信結果</dt><dd id="result" role="status">未送信</dd>
+<dt>このブラウザの端末 ID</dt><dd id="device"></dd>
+</dl>
+</section>
+</main>
+<script type="module" src="./app.js"></script>
+</html>
